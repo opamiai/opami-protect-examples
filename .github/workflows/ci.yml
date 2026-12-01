@@ -1,0 +1,116 @@
+name: CI
+
+on: pull_request
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block real hosts
+        run: bash scripts/ci/block_hosts.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Sync the dev environment
+        run: uv sync --locked
+      - name: Contract tests
+        run: uv run pytest
+
+  examples-python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block real hosts
+        run: bash scripts/ci/block_hosts.sh
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install requests
+        run: python -m pip install "$(grep -E '^requests==' python/requirements.txt)"
+      - name: Start the mock
+        run: |
+          python3 scripts/ci/mock/opami_mock.py --port 8787 > "$RUNNER_TEMP/mock.log" 2>&1 &
+          for i in $(seq 1 50); do curl -sf http://127.0.0.1:8787/health >/dev/null && exit 0; sleep 0.2; done
+          cat "$RUNNER_TEMP/mock.log"; exit 1
+      - name: Run python/raw_http.py
+        run: bash scripts/ci/run_example.sh answer python python/raw_http.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_CI_MOCK_URL: http://127.0.0.1:8787
+          PYTHONPATH: ${{ github.workspace }}/scripts/ci/preload/python
+
+  examples-node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block real hosts
+        run: bash scripts/ci/block_hosts.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Start the mock
+        run: |
+          python3 scripts/ci/mock/opami_mock.py --port 8787 > "$RUNNER_TEMP/mock.log" 2>&1 &
+          for i in $(seq 1 50); do curl -sf http://127.0.0.1:8787/health >/dev/null && exit 0; sleep 0.2; done
+          cat "$RUNNER_TEMP/mock.log"; exit 1
+      - name: Run js/raw-http.mjs
+        run: bash scripts/ci/run_example.sh answer node js/raw-http.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_CI_MOCK_URL: http://127.0.0.1:8787
+          NODE_OPTIONS: --import ${{ github.workspace }}/scripts/ci/preload/node/mock-fetch.mjs
+
+  examples-curl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block real hosts
+        run: bash scripts/ci/block_hosts.sh
+      - name: Start the mock
+        run: |
+          python3 scripts/ci/mock/opami_mock.py --port 8787 > "$RUNNER_TEMP/mock.log" 2>&1 &
+          for i in $(seq 1 50); do curl -sf http://127.0.0.1:8787/health >/dev/null && exit 0; sleep 0.2; done
+          cat "$RUNNER_TEMP/mock.log"; exit 1
+      - name: Run curl/detect.sh
+        run: |
+          export PATH="$GITHUB_WORKSPACE/scripts/ci/bin:$PATH"
+          bash scripts/ci/run_example.sh json-lines 2 bash curl/detect.sh
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_CI_MOCK_URL: http://127.0.0.1:8787

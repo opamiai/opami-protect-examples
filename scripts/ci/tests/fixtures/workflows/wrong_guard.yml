@@ -1,0 +1,9 @@
+name: fixture
+on:
+  pull_request:
+jobs:
+  build:
+    runs-on: opami-root
+    if: github.event_name != 'pull_request'
+    steps:
+      - run: echo hi

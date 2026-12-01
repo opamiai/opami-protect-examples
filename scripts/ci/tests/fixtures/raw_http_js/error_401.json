@@ -1,0 +1,10 @@
+{
+  "status": 401,
+  "body": {
+    "error": {
+      "code": "unauthorized",
+      "message": "Missing or invalid credentials."
+    },
+    "request_id": "req_err"
+  }
+}

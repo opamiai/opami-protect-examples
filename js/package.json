@@ -1,0 +1,7 @@
+{
+  "name": "opami-protect-examples-js",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": { "@anthropic-ai/sdk": "1.12.0", "@langchain/core": "1.5.0", "@langchain/openai": "1.8.5", "openai": "7.62.0", "opami-protect": "file:../../js" }
+}

@@ -1,0 +1,22 @@
+# Comments at every indent, and opami- text in steps.
+name: fixture
+on:
+# comment
+  pull_request:
+      # comment
+  push:
+jobs:
+# comment
+  build:
+        # comment
+    runs-on: [self-hosted, linux]  # comment
+# comment
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      # Not a runner label: step text only.
+      - run: pip install opami-protect
+  hosted:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: npm install opami-protect

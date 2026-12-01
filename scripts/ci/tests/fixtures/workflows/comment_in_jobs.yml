@@ -1,0 +1,13 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+# A column-0 comment inside jobs must not end the jobs block.
+  build:
+    steps:
+      - run: echo hi
+# A column-0 comment inside a job body must not hide runs-on.
+    runs-on: self-hosted
+  test:
+    runs-on: opami-ci
+    steps:
+      - run: echo hi

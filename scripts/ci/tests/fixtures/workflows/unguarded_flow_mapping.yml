@@ -1,0 +1,7 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: {group: g, labels: [opami-ci]}
+    steps:
+      - run: echo hi

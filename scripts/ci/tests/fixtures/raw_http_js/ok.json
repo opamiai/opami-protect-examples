@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": {
+    "model": "protect-v1",
+    "request_id": "req_example",
+    "placeholder_text": "👋 [PERSON_1] from [ORGANIZATION_1] says her tax number [TAX_ID_1] is wrong on invoice 2041. She wrote from [EMAIL_1] and wants [PERSON_2] to call her. [PERSON_1] also asked [PERSON_3] to join.",
+    "placeholders": [
+      {
+        "placeholder": "[PERSON_1]",
+        "entity_id": 0,
+        "type": "X",
+        "text": "Ana Silva"
+      },
+      {
+        "placeholder": "[ORGANIZATION_1]",
+        "entity_id": 1,
+        "type": "X",
+        "text": "Lusomar"
+      },
+      {
+        "placeholder": "[TAX_ID_1]",
+        "entity_id": 2,
+        "type": "X",
+        "text": "123 456 789"
+      },
+      {
+        "placeholder": "[EMAIL_1]",
+        "entity_id": 3,
+        "type": "X",
+        "text": "ana.silva@lusomar.example"
+      },
+      {
+        "placeholder": "[PERSON_2]",
+        "entity_id": 4,
+        "type": "X",
+        "text": "Bruno Costa"
+      },
+      {
+        "placeholder": "[PERSON_3]",
+        "entity_id": 5,
+        "type": "X",
+        "text": "Marta Reis"
+      }
+    ],
+    "detections": [],
+    "usage": {}
+  }
+}

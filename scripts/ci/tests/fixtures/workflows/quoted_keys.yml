@@ -1,0 +1,12 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  build:
+    "runs-on": self-hosted
+    steps:
+      - run: echo hi
+  test:
+    'runs-on': [opami-ci]
+    "if": github.event_name == 'push' || true
+    steps:
+      - run: echo hi

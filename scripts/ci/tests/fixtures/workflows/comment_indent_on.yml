@@ -1,0 +1,12 @@
+name: fixture
+on:
+      # A first-line comment at another indent must not hide a trigger.
+  workflow_run:
+    workflows: [CI]
+jobs:
+  build:
+    runs-on: opami-root
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - run: echo hi

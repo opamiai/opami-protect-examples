@@ -1,0 +1,8 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  build:
+        # A first-line comment at another indent must not set the key indent.
+    runs-on: self-hosted
+    steps:
+      - run: echo hi

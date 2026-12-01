@@ -1,0 +1,8 @@
+name: fixture
+on:
+  pull_request:
+jobs:
+  build:
+    runs-on: opami-ci
+    steps:
+      - run: echo hi

@@ -1,0 +1,10 @@
+name: fixture
+on:
+  pull_request_target:
+jobs:
+  build:
+    runs-on: opami-ci
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - run: echo hi

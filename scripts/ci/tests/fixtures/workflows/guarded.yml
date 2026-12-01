@@ -1,0 +1,11 @@
+name: fixture
+on:
+  pull_request:
+  push:
+jobs:
+  build:
+    runs-on: [self-hosted, linux]
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - run: echo hi

@@ -1,0 +1,13 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: { group: g, labels: opami-root }
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - run: echo hi
+  hosted:
+    runs-on: {group: g, labels: [ubuntu-24.04]}
+    steps:
+      - run: echo hi

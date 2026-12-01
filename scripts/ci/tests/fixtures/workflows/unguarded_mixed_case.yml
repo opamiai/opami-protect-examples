@@ -1,0 +1,11 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  upper:
+    runs-on: Self-Hosted
+    steps:
+      - run: echo hi
+  shout:
+    runs-on: [linux, OPAMI-CI]
+    steps:
+      - run: echo hi

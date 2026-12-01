@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# CI curl wrapper (TS-27 part 2). With OPAMI_CI_MOCK_URL set, rewrites arguments
+# for https://api-protect.opami.ai to the mock, then runs the next curl on PATH.
+set -u
+origin="https://api-protect.opami.ai"
+mock="${OPAMI_CI_MOCK_URL:-}"
+mock="${mock%/}"
+args=()
+for a in ${1+"$@"}; do
+  if [ -n "$mock" ]; then
+    case "$a" in
+      "$origin" | "$origin"/* | "$origin"\?* | "$origin"\#*) a="$mock${a#"$origin"}" ;;
+    esac
+  fi
+  args+=("$a")
+done
+self="$(cd "${BASH_SOURCE[0]%/*}" && pwd -P)"
+real=""
+oldifs="$IFS"
+IFS=:
+for d in $PATH; do
+  [ -n "$d" ] || d=.
+  [ -d "$d" ] || continue
+  dir="$(cd "$d" && pwd -P)"
+  if [ "$dir" != "$self" ] && [ -f "$dir/curl" ] && [ -x "$dir/curl" ]; then
+    real="$dir/curl"
+    break
+  fi
+done
+IFS="$oldifs"
+if [ -z "$real" ]; then
+  echo "ci curl wrapper: no real curl on PATH" >&2
+  exit 127
+fi
+exec "$real" ${args[@]+"${args[@]}"}

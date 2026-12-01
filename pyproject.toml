@@ -1,0 +1,30 @@
+[project]
+name = "opami-protect-examples-dev"
+version = "0"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "mypy==2.4.1", "ruff==0.17.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["scripts"]
+addopts = "--import-mode=importlib"
+
+[tool.mypy]
+files = ["python", "scripts"]
+python_version = "3.10"
+ignore_missing_imports = true
+explicit_package_bases = true
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"python/*.py" = ["E402"]

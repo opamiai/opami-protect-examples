@@ -1,0 +1,10 @@
+name: fixture
+on: [push, pull_request]
+jobs:
+  build:
+    strategy:
+      matrix:
+        r: [self-hosted]
+    runs-on: ${{ matrix.r }}
+    steps:
+      - run: echo hi
