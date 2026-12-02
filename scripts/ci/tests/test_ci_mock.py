@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import re
+import sys
 import threading
 import unittest
 import urllib.error
@@ -22,7 +24,17 @@ def _load(name: str, path: Path) -> Any:
 
 
 mock_mod = _load("opami_mock", ROOT / "scripts" / "ci" / "mock" / "opami_mock.py")
+sys.path.insert(0, str(HERE))
+import exclude_fakes  # noqa: E402
+
 raw = _load("raw_http_contract", HERE / "test_raw_http_example.py")
+
+
+REPLACED_TEXT = (
+    "👋 Joana Pires from Marisol says her tax number 987 654 321 is wrong on "
+    "invoice 2041. She wrote from joana.pires@marisol.example and wants "
+    "Rui Lopes to call her. Joana also asked Inês Moura to join."
+)
 
 
 class MockTest(unittest.TestCase):
@@ -121,7 +133,7 @@ class MockTest(unittest.TestCase):
             self.detect(model="m"),
             self.detect(text="hi"),
             self.detect(model="m", text=3),
-            self.detect(model="m", text="hi", output="replace"),
+            self.detect(model="m", text="hi", output="bogus"),
             self.call("POST", "/v1/detect", b"not json"),
         ]
         for status, _, out in cases:
@@ -129,6 +141,83 @@ class MockTest(unittest.TestCase):
             self.assertEqual(out["error"]["code"], "invalid_request")
             self.assertIn("message", out["error"])
             self.assertIn("request_id", out)
+
+    def test_replace_ticket(self) -> None:
+        status, _, out = self.detect(model="m", text=raw.TICKET, output="replace")
+        self.assertEqual(status, 200)
+        self.assertEqual(out["replaced_text"], REPLACED_TEXT)
+        for r in out["replacements"]:
+            original = raw.TICKET[r["start"] : r["end"]]
+            self.assertIn(original, mock_mod.ENTITIES)
+            self.assertEqual(r["value"], mock_mod.FAKES[original])
+        self.assertNotIn("placeholder_text", out)
+        self.assertNotIn("placeholders", out)
+        self.assertIn("detections", out)
+
+    def test_replace_round_trip(self) -> None:
+        _, _, out = self.detect(model="m", text=raw.TICKET, output="replace")
+        seen: dict[str, set[str]] = {}
+        for r in out["replacements"]:
+            seen.setdefault(r["value"], set()).add(raw.TICKET[r["start"] : r["end"]])
+        back = {f: o.pop() for f, o in seen.items() if len(o) == 1}
+        pattern = "|".join(re.escape(f) for f in sorted(back, key=len, reverse=True))
+        restored = re.sub(pattern, lambda m: back[m.group(0)], out["replaced_text"])
+        self.assertEqual(restored, raw.TICKET)
+        self.assertIsNone(mock_mod.PLACEHOLDER_RE.search(restored))
+
+    def test_fakes_table(self) -> None:
+        fakes = mock_mod.FAKES
+        self.assertEqual(set(fakes), set(mock_mod.ENTITIES))
+        self.assertEqual(len(set(fakes.values())), len(fakes))
+        for v in fakes.values():
+            self.assertNotIn(v, mock_mod.ENTITIES)
+            self.assertIsNone(mock_mod.PLACEHOLDER_RE.search(v))
+
+    def test_exclude_organization_placeholders(self) -> None:
+        _, _, out = self.detect(
+            model="m", text=raw.TICKET, output="placeholders", exclude=["organization"]
+        )
+        self.assertEqual(out["placeholder_text"], exclude_fakes.PLACEHOLDER_TEXT)
+        self.assertNotIn("ORGANIZATION", json.dumps(out["placeholders"]))
+        self.assertNotIn("organization", [d["type"] for d in out["detections"]])
+        self.assertEqual(out["usage"]["characters"], len(raw.TICKET))
+
+    def test_exclude_prefix_is_whole_segment(self) -> None:
+        def texts(exclude: Any) -> list[str]:
+            _, _, out = self.detect(model="m", text=raw.TICKET, exclude=exclude)
+            return [d["text"] for d in out["detections"]]
+
+        self.assertEqual(
+            texts(["person.name"]),
+            ["Lusomar", "123 456 789", "ana.silva@lusomar.example"],
+        )
+        _, _, out = self.detect(
+            model="m", text=raw.TICKET, output="placeholders", exclude=["person.name"]
+        )
+        self.assertEqual(
+            [p["placeholder"] for p in out["placeholders"]],
+            ["[ORGANIZATION_1]", "[TAX_ID_1]", "[EMAIL_1]"],
+        )
+        all_texts = texts(None)
+        first = texts(["person.name.first"])
+        self.assertEqual(len(first), len(all_texts) - 1)
+        self.assertEqual(first.count("Ana"), 0)
+        self.assertEqual(first.count("Ana Silva"), 1)
+        self.assertEqual(texts(["person.na"]), all_texts)
+
+    def test_exclude_ignored_entries(self) -> None:
+        _, _, base = self.detect(model="m", text=raw.TICKET)
+        for value in ("organization", [1], ["nope"]):
+            status, _, out = self.detect(model="m", text=raw.TICKET, exclude=value)
+            self.assertEqual(status, 200, value)
+            self.assertEqual(out["detections"], base["detections"], value)
+
+    def test_exclude_with_replace(self) -> None:
+        _, _, out = self.detect(
+            model="m", text=raw.TICKET, output="replace", exclude=["organization"]
+        )
+        self.assertIn("Lusomar", out["replaced_text"])
+        self.assertNotIn("organization", [r["type"] for r in out["replacements"]])
 
     def test_404(self) -> None:
         status, _, out = self.call("GET", "/nope")

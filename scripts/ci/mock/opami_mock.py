@@ -27,6 +27,10 @@ libraries at them with:
 Every call, 400s included, is recorded in `/_requests`. Handlers never read
 or store headers.
 
+`detect` drops detections whose type equals, or starts with, a string entry of
+`exclude` plus "." (other entries are ignored). `output: "replace"` adds
+`replaced_text` and `replacements` built from the fixed `FAKES` table.
+
 Usage: python3 scripts/ci/mock/opami_mock.py [--port 8787]
 """
 
@@ -121,6 +125,18 @@ ENTITIES: dict[str, tuple[str, str, str]] = {
     "Marta Reis": ("person.name.full", "person.name#3", "PERSON"),
     "Zoë Müller": ("person.name.full", "person.name#4", "PERSON"),
     "zoe@example.com": ("contact.email", "email#2", "EMAIL"),
+}
+# text -> fixed fake used by output "replace" (TS-48).
+FAKES: dict[str, str] = {
+    "Ana Silva": "Joana Pires",
+    "Ana": "Joana",
+    "Lusomar": "Marisol",
+    "123 456 789": "987 654 321",
+    "ana.silva@lusomar.example": "joana.pires@marisol.example",
+    "Bruno Costa": "Rui Lopes",
+    "Marta Reis": "Inês Moura",
+    "Zoë Müller": "Lena Weber",
+    "zoe@example.com": "lena@example.com",
 }
 _PATTERN = re.compile(
     r"(?<!\w)(?:"
@@ -242,6 +258,33 @@ def placeholders_for(
     return "".join(pieces), list(badges.values())
 
 
+def replace_for(
+    text: str, detections: list[dict[str, Any]]
+) -> tuple[str, list[dict[str, Any]]]:
+    replacements: list[dict[str, Any]] = []
+    pieces: list[str] = []
+    pos = 0
+    for d in detections:
+        fake = FAKES[d["text"]]
+        replacements.append(
+            {"start": d["start"], "end": d["end"], "type": d["type"], "value": fake}
+        )
+        pieces.append(text[pos : d["start"]])
+        pieces.append(fake)
+        pos = d["end"]
+    pieces.append(text[pos:])
+    return "".join(pieces), replacements
+
+
+def _excluded(kind: str, exclude: Any) -> bool:
+    if not isinstance(exclude, list):
+        return False
+    return any(
+        isinstance(e, str) and (kind == e or kind.startswith(e + "."))
+        for e in exclude
+    )
+
+
 def detect(server: MockServer, req: dict[str, Any]) -> Response:
     early = take_scenario(server, req, False)
     if early is not None:
@@ -254,17 +297,20 @@ def detect(server: MockServer, req: dict[str, Any]) -> Response:
         return _error(
             server, 400, "invalid_request", "model and text must be strings."
         )
-    if "output" in body and output not in ("detections", "placeholders"):
+    if "output" in body and output not in ("detections", "placeholders", "replace"):
         return _error(
             server,
             400,
             "invalid_request",
-            'output must be "detections" or "placeholders".',
+            'output must be "detections", "placeholders" or "replace".',
         )
     late = take_scenario(server, req, True)
     if late is not None:
         return late
-    detections = find_detections(text)
+    exclude = body.get("exclude")
+    detections = [
+        d for d in find_detections(text) if not _excluded(d["type"], exclude)
+    ]
     cost = (Decimal(len(text)) * Decimal("0.000001")).quantize(Decimal("0.00000001"))
     request_id = f"req_mock_{next(server.counter)}"
     result: dict[str, Any] = {
@@ -277,6 +323,8 @@ def detect(server: MockServer, req: dict[str, Any]) -> Response:
         result["placeholder_text"], result["placeholders"] = placeholders_for(
             text, detections
         )
+    elif output == "replace":
+        result["replaced_text"], result["replacements"] = replace_for(text, detections)
     return 200, {"x-request-id": request_id}, result
 
 
