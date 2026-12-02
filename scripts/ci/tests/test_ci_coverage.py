@@ -1,4 +1,4 @@
-"""Every example file is run in ci.yml with its README command, or is deferred (R-28, TS-28). Stdlib only."""
+"""Every example file is run in ci.yml with its README command, or is deferred (R-48, TS-48; nothing is deferred now). Stdlib only."""
 
 import re
 import unittest
@@ -10,36 +10,16 @@ WORKFLOW = ".github/workflows/ci.yml"
 # Same globs and commands as test_readme_entries.py.
 GLOBS = ("python/*.py", "js/*.mjs", "curl/*.sh")
 
-REASON = "imports the opami-protect SDK, which is not published yet (R-28)"
-DEFERRED: dict[str, str] = {
-    path: REASON
-    for path in (
-        "python/detect.py",
-        "python/openai_roundtrip.py",
-        "python/claude_roundtrip.py",
-        "python/litellm_roundtrip.py",
-        "python/langchain_roundtrip.py",
-        "python/exclude.py",
-        "python/replace.py",
-        "python/retry.py",
-        "python/errors.py",
-        "js/detect.mjs",
-        "js/openai-roundtrip.mjs",
-        "js/claude-roundtrip.mjs",
-        "js/langchain-roundtrip.mjs",
-        "js/exclude.mjs",
-        "js/replace.mjs",
-        "js/retry.mjs",
-        "js/errors.mjs",
-    )
-}
+DEFERRED: dict[str, str] = {}
 
 RUN_RE = re.compile(
     r"(?:^|\s)(?:bash )?scripts/ci/run_example\.sh (?:answer|json-lines \d+) "
     r"(?P<cmd>(?:python|node|bash) \S+)\s*$"
 )
 JOB_RE = re.compile(r"^  [A-Za-z0-9_-]+:\s*$")
-FORBIDDEN = ("npm ci", "npm install", "pip install -r")
+NPM_CI = "npm ci --prefix js"
+PIP_INSTALL = "python -m pip install -r python/requirements.txt"
+RAW_HTTP_RUN = "node js/raw-http.mjs"
 CURL_CMD = "bash curl/detect.sh"
 
 
@@ -117,8 +97,54 @@ def check_matrix(text: str) -> list[str]:
     return problems
 
 
-def check_forbidden(text: str) -> list[str]:
-    return [f"ci.yml contains `{bad}`" for bad in FORBIDDEN if bad in text]
+def _cmd_lines(lines: list[str], token: str) -> list[str]:
+    out = []
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("- "):
+            s = s[2:].strip()
+        if s.startswith("run:"):
+            s = s[4:].strip()
+        if token in s:
+            out.append(s)
+    return out
+
+
+def check_installs(text: str) -> list[str]:
+    problems: list[str] = []
+    jobs = split_jobs(text)
+    pip_jobs = 0
+    npm_total = 0
+    for name, lines in jobs.items():
+        if any("npm install" in ln for ln in lines):
+            problems.append(f"job {name}: contains `npm install`")
+        npm = _cmd_lines(lines, "npm ci")
+        for s in npm:
+            if s != NPM_CI:
+                problems.append(f"job {name}: `{s}` must be exactly `{NPM_CI}`")
+        if npm and name != "examples-node":
+            problems.append(f"job {name}: `npm ci` belongs only in examples-node")
+        if name == "examples-node":
+            npm_total += len(npm)
+            if npm:
+                raw = next((i for i, ln in enumerate(lines) if "run_example.sh" in ln and RAW_HTTP_RUN in ln), None)
+                ci = next(i for i, ln in enumerate(lines) if "npm ci" in ln)
+                if raw is None or ci < raw:
+                    problems.append(f"job {name}: `{NPM_CI}` must come after the `{RAW_HTTP_RUN}` run")
+        pip = _cmd_lines(lines, "pip install -r")
+        for s in pip:
+            if s != PIP_INSTALL:
+                problems.append(f"job {name}: `{s}` must be exactly `{PIP_INSTALL}`")
+        if pip:
+            if name == "examples-python":
+                pip_jobs += 1
+            else:
+                problems.append(f"job {name}: `pip install -r` belongs only in examples-python")
+    if npm_total != 1:
+        problems.append(f"`{NPM_CI}` must appear exactly once, in examples-node, found {npm_total}")
+    if pip_jobs == 0:
+        problems.append(f"examples-python has no `{PIP_INSTALL}` line")
+    return problems
 
 
 def check_job_order(text: str) -> list[str]:
@@ -154,7 +180,7 @@ def check_all(text: str, files: list[str], deferred: dict[str, str]) -> list[str
     return (
         check_coverage(text, files, deferred)
         + check_matrix(text)
-        + check_forbidden(text)
+        + check_installs(text)
         + check_job_order(text)
     )
 
@@ -162,17 +188,21 @@ def check_all(text: str, files: list[str], deferred: dict[str, str]) -> list[str
 JOB_HEAD = "    steps:\n      - uses: actions/checkout@v7\n      - run: bash scripts/ci/block_hosts.sh\n"
 SAMPLE = (
     "jobs:\n"
-    "  py:\n    strategy:\n      matrix:\n        python-version: [\"3.10\", \"3.14\"]\n"
+    "  examples-python:\n    strategy:\n      matrix:\n        python-version: [\"3.10\", \"3.14\"]\n"
     + JOB_HEAD
+    + f"      - run: {PIP_INSTALL}\n"
     + "      - run: bash scripts/ci/run_example.sh answer python python/a.py\n"
-    "  node:\n    strategy:\n      matrix:\n        node-version: [22, 24, 26]\n"
+    "  examples-node:\n    strategy:\n      matrix:\n        node-version: [22, 24, 26]\n"
     + JOB_HEAD
+    + "      - run: bash scripts/ci/run_example.sh answer node js/raw-http.mjs\n"
+    + f"      - run: {NPM_CI}\n"
     + "      - run: bash scripts/ci/run_example.sh answer node js/a.mjs\n"
     "  curl:\n"
     + JOB_HEAD
     + "      - run: |\n          bash scripts/ci/run_example.sh json-lines 2 bash curl/detect.sh\n"
 )
-FILES = ["python/a.py", "js/a.mjs", "curl/detect.sh", "python/sdk.py"]
+FILES = ["python/a.py", "js/raw-http.mjs", "js/a.mjs", "curl/detect.sh", "python/sdk.py"]
+REASON = "self-check sample only"
 DEF = {"python/sdk.py": REASON}
 
 
@@ -197,8 +227,8 @@ class CiCoverageRealRepoTest(unittest.TestCase):
         problems = check_matrix(self.text)
         self.assertEqual([], problems, "\n".join(problems))
 
-    def test_c6_no_forbidden_commands(self) -> None:
-        problems = check_forbidden(self.text)
+    def test_c6_install_rules(self) -> None:
+        problems = check_installs(self.text)
         self.assertEqual([], problems, "\n".join(problems))
 
     def test_c7_block_hosts_first(self) -> None:
@@ -209,9 +239,8 @@ class CiCoverageRealRepoTest(unittest.TestCase):
         problems = check_job_order(self.text)
         self.assertEqual([], problems, "\n".join(problems))
 
-    def test_deferred_count(self) -> None:
-        self.assertEqual(17, len(DEFERRED))
-        self.assertEqual({REASON}, set(DEFERRED.values()))
+    def test_nothing_deferred(self) -> None:
+        self.assertEqual({}, DEFERRED)
 
 
 class CiCoverageSelfCheckTest(unittest.TestCase):
@@ -246,8 +275,30 @@ class CiCoverageSelfCheckTest(unittest.TestCase):
         text = SAMPLE + "      - run: bash scripts/ci/run_example.sh json-lines 2 bash curl/detect.sh\n"
         self.one(run(text), "exactly once")
 
-    def test_npm_ci(self) -> None:
-        self.one(run(SAMPLE + "      - run: npm ci\n"), "npm ci")
+    def test_npm_install(self) -> None:
+        self.one(run(SAMPLE + "      - run: npm install --prefix js\n"), "npm install")
+
+    def test_npm_ci_without_prefix(self) -> None:
+        text = SAMPLE.replace(f"run: {NPM_CI}", "run: npm ci")
+        self.one(run(text), "must be exactly")
+
+    def test_npm_ci_before_raw_http(self) -> None:
+        raw = "      - run: bash scripts/ci/run_example.sh answer node js/raw-http.mjs\n"
+        ci = f"      - run: {NPM_CI}\n"
+        self.one(run(SAMPLE.replace(raw + ci, ci + raw)), "must come after")
+
+    def test_npm_ci_in_other_job(self) -> None:
+        text = SAMPLE.replace("  curl:\n" + JOB_HEAD, "  curl:\n" + JOB_HEAD + f"      - run: {NPM_CI}\n")
+        problems = run(text)
+        self.one(problems, "belongs only in examples-node")
+
+    def test_pip_other_file(self) -> None:
+        text = SAMPLE.replace("requirements.txt", "other.txt")
+        self.one(run(text), "must be exactly")
+
+    def test_pip_in_non_python_job(self) -> None:
+        text = SAMPLE.replace("  curl:\n" + JOB_HEAD, "  curl:\n" + JOB_HEAD + f"      - run: {PIP_INSTALL}\n")
+        self.one(run(text), "belongs only in examples-python")
 
     def test_block_after_run(self) -> None:
         bad = (

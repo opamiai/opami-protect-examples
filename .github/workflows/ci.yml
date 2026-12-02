@@ -34,7 +34,7 @@ jobs:
 
   examples-python:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -46,8 +46,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install requests
-        run: python -m pip install "$(grep -E '^requests==' python/requirements.txt)"
+      - name: Install requirements
+        run: python -m pip install -r python/requirements.txt
       - name: Start the mock
         run: |
           python3 scripts/ci/mock/opami_mock.py --port 8787 > "$RUNNER_TEMP/mock.log" 2>&1 &
@@ -62,10 +62,108 @@ jobs:
           ANTHROPIC_API_KEY: dummy
           OPAMI_CI_MOCK_URL: http://127.0.0.1:8787
           PYTHONPATH: ${{ github.workspace }}/scripts/ci/preload/python
+      - name: Run python/detect.py
+        run: bash scripts/ci/run_example.sh answer python python/detect.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/exclude.py
+        run: bash scripts/ci/run_example.sh answer python python/exclude.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/replace.py
+        run: bash scripts/ci/run_example.sh answer python python/replace.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/retry.py
+        run: bash scripts/ci/run_example.sh answer python python/retry.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/openai_roundtrip.py
+        run: bash scripts/ci/run_example.sh answer python python/openai_roundtrip.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
+      - name: Run python/claude_roundtrip.py
+        run: bash scripts/ci/run_example.sh answer python python/claude_roundtrip.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          ANTHROPIC_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/litellm_roundtrip.py
+        run: bash scripts/ci/run_example.sh answer python python/litellm_roundtrip.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
+          LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      - name: Run python/langchain_roundtrip.py
+        if: matrix.python-version != '3.10'
+        run: bash scripts/ci/run_example.sh answer python python/langchain_roundtrip.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
+      - name: Run python/errors.py
+        run: |
+          curl -sf -X POST -H 'Content-Type: application/json' -d '{"scenario": "rate_limited", "count": 3}' http://127.0.0.1:8787/_scenario
+          bash scripts/ci/run_example.sh answer python python/errors.py
+          curl -sf -X POST -H 'Content-Type: application/json' -d '{"scenario": null}' http://127.0.0.1:8787/_scenario
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - uses: actions/setup-python@v7
+        if: matrix.python-version == '3.10'
+        with:
+          python-version: "3.11"
+      - name: Install requirements (3.11)
+        if: matrix.python-version == '3.10'
+        run: python -m pip install -r python/requirements.txt
+      - name: Run python/langchain_roundtrip.py (3.11)
+        if: matrix.python-version == '3.10'
+        run: bash scripts/ci/run_example.sh answer python python/langchain_roundtrip.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
 
   examples-node:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +189,78 @@ jobs:
           ANTHROPIC_API_KEY: dummy
           OPAMI_CI_MOCK_URL: http://127.0.0.1:8787
           NODE_OPTIONS: --import ${{ github.workspace }}/scripts/ci/preload/node/mock-fetch.mjs
+      - name: Install JS dependencies
+        run: npm ci --prefix js
+      - name: Run js/detect.mjs
+        run: bash scripts/ci/run_example.sh answer node js/detect.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run js/exclude.mjs
+        run: bash scripts/ci/run_example.sh answer node js/exclude.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run js/replace.mjs
+        run: bash scripts/ci/run_example.sh answer node js/replace.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run js/retry.mjs
+        run: bash scripts/ci/run_example.sh answer node js/retry.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run js/openai-roundtrip.mjs
+        run: bash scripts/ci/run_example.sh answer node js/openai-roundtrip.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
+      - name: Run js/claude-roundtrip.mjs
+        run: bash scripts/ci/run_example.sh answer node js/claude-roundtrip.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          ANTHROPIC_BASE_URL: http://127.0.0.1:8787
+      - name: Run js/langchain-roundtrip.mjs
+        run: bash scripts/ci/run_example.sh answer node js/langchain-roundtrip.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
+          OPENAI_BASE_URL: http://127.0.0.1:8787/v1
+      - name: Run js/errors.mjs
+        run: |
+          curl -sf -X POST -H 'Content-Type: application/json' -d '{"scenario": "rate_limited", "count": 3}' http://127.0.0.1:8787/_scenario
+          bash scripts/ci/run_example.sh answer node js/errors.mjs
+          curl -sf -X POST -H 'Content-Type: application/json' -d '{"scenario": null}' http://127.0.0.1:8787/_scenario
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
 
   examples-curl:
     runs-on: ubuntu-24.04
