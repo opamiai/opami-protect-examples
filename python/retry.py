@@ -34,10 +34,10 @@ key = "ticket-2041-" + uuid.uuid4().hex
 
 # 1. Send text
 # The SDK already retries 429 and 503 on its own, with one key per call. It also
-# retries failures before it is sent: refused connection, connect timeout,
-# pool timeout, proxy error. It does not retry a call that was sent and then
-# dropped or timed out (read or write), because the call may have run. Retry that
-# yourself with the same key, so the text is never charged twice.
+# retries failures before it is sent: refused connection, failed TLS handshake,
+# connect timeout, pool timeout, proxy error. It does not retry a call that was
+# sent and then dropped or timed out (read or write), because the call may have
+# run. Retry that yourself with the same key, so the text is never charged twice.
 try:
     result = client.protect(ticket, idempotency_key=key)
 except (APIConnectionError, APITimeoutError):
