@@ -207,7 +207,7 @@ class CurlExampleCase(unittest.TestCase):
             self.assertEqual(argv_leaks(good), [], good)
 
     def test_k7_argv_log(self) -> None:
-        key = "sk-argv-canary-7f3e"
+        key = "canary-argv-key-7f3e"
         text = 'argv canary 9b1d "q"\nline 2'
         records: list[dict[str, Any]] = []
 
