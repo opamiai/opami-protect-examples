@@ -1,8 +1,4 @@
-# Opami Protect SDK, from the local SDK checkout until it is on PyPI.
-# pip reads this path from the folder you run pip in: run from the repo root,
-#   pip install -r python/requirements.txt
-# To use another checkout, see "SDKs before they are published" in README.md.
-../python
+opami-protect==0.1.0
 openai==3.57.0
 requests==2.34.2
 anthropic==2.12.0

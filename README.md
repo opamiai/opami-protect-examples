@@ -10,71 +10,24 @@ One call takes up to 20,000 characters. Placeholder labels are English, Portugue
 
 **Warning: placeholders are pseudonymisation, not anonymity.** Anything the model misses stays in the text, and the rest of the text can still identify a person.
 
-## SDKs before they are published
-
-The Opami Protect SDKs are not on PyPI or npm yet. The examples install them from local checkouts of the SDK repos instead.
-
-Put the three repos side by side. The folder names matter, because the examples find the SDKs through `../python` and `../../js`:
+## Install
 
 ```sh
-mkdir opami-protect && cd opami-protect
-git clone git@github.com:opamiai/opami-protect-examples.git examples
-git clone git@github.com:opamiai/opami-protect-python.git python
-git clone git@github.com:opamiai/opami-protect-js.git js
-cd examples
+git clone https://github.com/opamiai/opami-protect-examples.git && cd opami-protect-examples
 ```
 
-**Every command below runs from the `examples` folder.**
+**Every command below runs from the repo root.**
 
-Build the JS SDK once. The examples load its built files:
-
-```sh
-(cd ../js && npm ci && npm run build)
-```
-
-Install the Python SDK, `requests` and the JS dependencies:
+Install the Python SDK (`pip install opami-protect`), `requests` and the other Python dependencies, then the JS SDK (`npm install opami-protect`) and the other JS dependencies:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate && pip install -r python/requirements.txt
 npm ci --prefix js
 ```
 
-### Use another SDK checkout
-
-Two lines hold the paths:
-
-- `../python` in `python/requirements.txt`
-- `"file:../../js"` in `js/package.json`
-
-pip reads its path from the folder pip runs in, so `../python` means the folder next to `examples`. npm reads its path from `js/`, so `../../js` means the same folder from there.
-
-Absolute paths work too, for example `/home/me/sdk/python` and `file:/home/me/sdk/js`.
-
-After you change the JS path, run this instead of `npm ci`. The lockfile no longer matches:
-
-```sh
-npm install --prefix js
-```
-
-Do not commit the changed paths or the rewritten `js/package-lock.json`.
-
-### Refresh after SDK changes
-
-After you change the Python SDK, reinstall it:
-
-```sh
-pip install --force-reinstall --no-deps ../python
-```
-
-After you change the JS SDK, rebuild it:
-
-```sh
-(cd ../js && npm run build)
-```
-
 ## Examples
 
-Run each command from the `examples` folder, after the install steps above.
+Run each command from the repo root, after the install steps above.
 
 Create an Opami API key in the console at <https://console.opami.ai>, then set it in your shell: `export OPAMI_API_KEY="opk_..."`. The OpenAI, LiteLLM and LangChain examples also need `OPENAI_API_KEY`; the Claude examples need `ANTHROPIC_API_KEY`. Keys come only from the environment; local `.env` files are git-ignored and are not read by the examples.
 
