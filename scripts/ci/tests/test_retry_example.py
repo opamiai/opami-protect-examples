@@ -245,7 +245,7 @@ class SourceContractTest(unittest.TestCase):
         first = next(i for i, l in enumerate(self.lines) if ".protect(" in l)
         head = [l for l in self.lines[marker:first] if l.lstrip().startswith("#")]
         for phrase in ("429 and 503", "one key per call", "refused connection",
-                       "TLS handshake", "connect timeout", "pool timeout"):
+                       "connect timeout", "pool timeout", "proxy error"):
             self.assertEqual(sum(phrase in l for l in head), 1, phrase)
         reused = next(i for i, l in enumerate(self.lines) if "except IdempotencyKeyReusedError" in l)
         block = [l for l in self.lines[reused + 1:reused + 4] if l.lstrip().startswith("#")]
