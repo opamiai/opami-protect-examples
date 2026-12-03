@@ -31,7 +31,7 @@ guardrails:
 
 ## What to know
 
-- **The map stays in memory.** The Opami API keeps neither the text nor what it found, so the placeholder map is the only way back. The guardrail keeps it in the proxy process, under an opaque id in the request metadata (never the map itself, so the map is not copied into request logs). It is dropped once the answer is restored, or after `map_ttl_seconds` (default 900) for streamed answers.
+- **The map stays in memory.** The Opami API keeps neither the text nor what it found, so the placeholder map is the only way back. The guardrail keeps it in the proxy process, under an opaque id in the request metadata (never the map itself, so the map is not copied into request logs). The id is always set by the guardrail, and a value sent by the client is ignored. It is dropped once the answer is restored, or after `map_ttl_seconds` (default 900) for streamed answers.
 - **Streaming.** On `/chat/completions` streamed answers are restored as they stream: the guardrail turns on LiteLLM's `streaming_transform_mode: incremental_diff` and holds back a placeholder that is only half streamed (`[PERS`) until it is complete. On other streamed routes LiteLLM does not apply text changes, so the client gets the badged answer (never the real details).
 - **One call per request.** All message texts go in one call, joined by the line `<<<OPAMI_SPLIT>>>`, so `[PERSON_1]` means the same person in every message. A message that contains that line is refused, and nothing is sent to Opami or the model.
 - **Errors fail closed.** If Opami Protect returns an error, the request fails and nothing reaches the model.

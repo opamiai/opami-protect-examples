@@ -100,6 +100,14 @@ class OpamiProtectGuardrail(CustomGuardrail):
         input_type: Literal["request", "response"],
         logging_obj: Any = None,
     ) -> Any:
+        if input_type == "request":
+            # The client controls request metadata. Drop any id it sent, in
+            # every metadata dict, so only an id this guardrail wrote is read
+            # back on the response path.
+            for name in ("litellm_metadata", "metadata"):
+                value = request_data.get(name)
+                if isinstance(value, dict):
+                    value.pop(REF_KEY, None)
         texts = inputs.get("texts") or []
         if not texts:
             return inputs

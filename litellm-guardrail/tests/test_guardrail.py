@@ -154,6 +154,35 @@ class ApplyGuardrailTest(unittest.TestCase):
         run(g.apply_guardrail({"texts": ["Ana Silva"]}, data, "request"))
         self.assertIn("opami_protect_ref", data["litellm_metadata"])
 
+    def _forged_id_case(self, names: tuple[str, ...]) -> None:
+        g = guardrail()
+        a: dict[str, Any] = {"metadata": {}}
+        run(g.apply_guardrail({"texts": ["Ana Silva wrote"]}, a, "request"))
+        ref = a["metadata"]["opami_protect_ref"]
+        forged = {n: {"opami_protect_ref": ref} for n in names}
+        run(g.apply_guardrail({}, forged, "request"))
+        out = run(g.apply_guardrail({"texts": ["Hi [PERSON_1]"]}, forged, "response"))
+        self.assertEqual(out["texts"], ["Hi [PERSON_1]"])
+        resp = run(g.apply_guardrail({"texts": ["Hi [PERSON_1]"]}, a, "response"))
+        self.assertEqual(resp["texts"], ["Hi Ana Silva"])
+
+    def test_forged_id_in_metadata_not_restored(self) -> None:
+        self._forged_id_case(("metadata",))
+
+    def test_forged_id_in_litellm_metadata_not_restored(self) -> None:
+        self._forged_id_case(("litellm_metadata",))
+
+    def test_forged_id_in_both_not_restored(self) -> None:
+        self._forged_id_case(("litellm_metadata", "metadata"))
+
+    def test_forged_id_replaced_by_own_id(self) -> None:
+        g = guardrail()
+        data: dict[str, Any] = {"metadata": {"opami_protect_ref": "forged"}}
+        run(g.apply_guardrail({"texts": ["Ana Silva"]}, data, "request"))
+        ref = data["metadata"]["opami_protect_ref"]
+        self.assertNotEqual(ref, "forged")
+        self.assertIn(ref, g._maps)
+
     def test_streaming_holds_back_half_placeholder(self) -> None:
         g = guardrail()
         data: dict[str, Any] = {"metadata": {}, "stream": True}
