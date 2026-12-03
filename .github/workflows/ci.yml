@@ -284,3 +284,23 @@ jobs:
           OPENAI_API_KEY: dummy
           ANTHROPIC_API_KEY: dummy
           OPAMI_CI_MOCK_URL: http://127.0.0.1:8787
+
+  litellm-guardrail:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Block real hosts
+        run: bash scripts/ci/block_hosts.sh
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Guardrail tests (real LiteLLM proxy against the mock)
+        working-directory: litellm-guardrail
+        run: uv run --locked pytest -v
+        env:
+          LITELLM_LOCAL_MODEL_COST_MAP: "True"

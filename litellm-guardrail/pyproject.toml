@@ -1,0 +1,22 @@
+[project]
+name = "opami-protect-litellm"
+version = "0.1.0"
+description = "LiteLLM guardrail that hides private data with Opami Protect before the model call and restores it in the answer"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["opami-protect==0.1.0", "litellm>=1.110.2"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "litellm[proxy]==1.110.2"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["opami_protect_litellm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

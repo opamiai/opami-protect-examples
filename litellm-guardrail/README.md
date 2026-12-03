@@ -1,0 +1,41 @@
+# opami-protect-litellm
+
+LiteLLM proxy guardrail: hides private data with Opami Protect before the model call and puts the real details back in the answer.
+
+1. Send text: every message text in the request goes to Opami Protect in one call.
+2. Get badges back: the model only sees placeholders such as `[PERSON_1]`.
+3. Call your model: LiteLLM calls it as usual.
+4. Put real details back: the answer is restored with the placeholder map from step 1.
+
+Placeholders are pseudonymisation, not anonymity: anything the detector misses stays in the text, and the rest of the text can still identify a person.
+
+## Use it
+
+```bash
+pip install ./litellm-guardrail
+export OPAMI_API_KEY=opk_...
+litellm --config config.yaml
+```
+
+```yaml
+guardrails:
+  - guardrail_name: opami-protect
+    litellm_params:
+      guardrail: opami_protect_litellm.OpamiProtectGuardrail
+      mode: [pre_call, post_call]
+      default_on: true
+      api_key: os.environ/OPAMI_API_KEY
+```
+
+`mode` needs both hooks: `pre_call` protects the request, `post_call` restores the answer.
+
+## What to know
+
+- **The map stays in memory.** The Opami API keeps neither the text nor what it found, so the placeholder map is the only way back. The guardrail keeps it in the proxy process, under an opaque id in the request metadata (never the map itself, so the map is not copied into request logs). It is dropped once the answer is restored, or after `map_ttl_seconds` (default 900) for streamed answers.
+- **Streaming.** On `/chat/completions` streamed answers are restored as they stream: the guardrail turns on LiteLLM's `streaming_transform_mode: incremental_diff` and holds back a placeholder that is only half streamed (`[PERS`) until it is complete. On other streamed routes LiteLLM does not apply text changes, so the client gets the badged answer (never the real details).
+- **One call per request.** All message texts go in one call, joined by the line `<<<OPAMI_SPLIT>>>`, so `[PERSON_1]` means the same person in every message. A message that contains that line is refused, and nothing is sent to Opami or the model.
+- **Errors fail closed.** If Opami Protect returns an error, the request fails and nothing reaches the model.
+
+## Tests
+
+`uv run --locked pytest` in this folder. The tests use the installed LiteLLM release: unit tests stub only the Opami client, and `tests/test_proxy.py` starts a real LiteLLM proxy with this guardrail against the repo's CI mock (Opami API and model), checking that the model receives only badged text and the client gets the real details back, streamed or not.
