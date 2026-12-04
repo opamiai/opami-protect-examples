@@ -126,8 +126,8 @@ class OpamiProtectGuardrail(CustomGuardrail):
     def _batches(texts: list[str]) -> list[list[int]]:
         """Greedy, in-order groups of text indexes, each at most MAX_CHARS joined.
 
-        A text is never split. A text over MAX_CHARS goes alone, and the API
-        refuses it (``TextTooLongError``), so the request fails closed.
+        It only groups: a text is never split, and the request path refuses any
+        text over MAX_CHARS before it gets here, so no group is over MAX_CHARS.
         """
         batches: list[list[int]] = []
         size = 0
@@ -231,6 +231,10 @@ class OpamiProtectGuardrail(CustomGuardrail):
                     + repr(SPLIT.strip())
                     + "; the request was not sent"
                 )
+            if any(len(t) > MAX_CHARS for t in texts):
+                # A message is never split, so one over the limit cannot be
+                # sent. Refuse it before any call; the message names no text.
+                raise ValueError("A message is longer than 20,000 characters; the request was not sent")
             # Batches of at most MAX_CHARS, one protect call each, in order and
             # one at a time (the order decides which badge keeps the plain name).
             # Nothing is stored or changed until every batch has succeeded.

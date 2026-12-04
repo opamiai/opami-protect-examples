@@ -38,8 +38,6 @@ class StubClient:
         call = len(self.calls)
         if call == self.fail_on:
             raise opami_protect.RateLimitedError("busy", status=429, code="rate_limited")
-        if len(text) > 20_000:
-            raise opami_protect.TextTooLongError("too long", status=413, code="text_too_long")
         names = {**NAMES, **self.types_by_call.get(call, {})}
         found = sorted((text.index(n), n) for n in names if n in text)
         counts: dict[str, int] = {}
@@ -303,6 +301,9 @@ class BatchingTest(unittest.TestCase):
             b = "b" * (MAX_CHARS - len(SPLIT) - len(a) + extra)
             run(g.apply_guardrail({"texts": [a, b]}, {}, "request"))
             self.assertEqual(len(g.client.calls), calls)  # type: ignore[attr-defined]
+        g = guardrail()
+        self._fails_closed(g, ["z" * MAX_CHARS + "z"], ValueError)
+        self.assertEqual(g.client.calls, [])  # type: ignore[attr-defined]
 
     def _fails_closed(self, g: OpamiProtectGuardrail, texts: list[str], exc: type) -> None:
         data: dict[str, Any] = {"metadata": {}}
@@ -313,12 +314,24 @@ class BatchingTest(unittest.TestCase):
         self.assertNotIn(REF_KEY, data["metadata"])
         self.assertEqual(inputs["texts"], texts)
 
-    def test_long_text_in_batch_two(self) -> None:
+    def test_long_text_in_last_batch_raises_before_any_call(self) -> None:
         g = guardrail()
-        self._fails_closed(
-            g, [pad("Ana Silva"), pad("Ana Silva"), "y" * 20_001], opami_protect.TextTooLongError
-        )
-        self.assertEqual(len(g.client.calls), 2)  # type: ignore[attr-defined]
+        long = "Ana Silva " + "y" * 20_001
+        texts = [pad("Ana Silva"), pad("Ana Silva"), long]
+        data: dict[str, Any] = {"metadata": {}}
+        inputs = {"texts": list(texts)}
+        with self.assertRaises(ValueError) as caught:
+            run(g.apply_guardrail(inputs, data, "request"))
+        message = str(caught.exception)
+        self.assertEqual(message, "A message is longer than 20,000 characters; the request was not sent")
+        self.assertEqual(g.client.calls, [])  # type: ignore[attr-defined]
+        self.assertEqual(len(g._maps), 0)
+        self.assertNotIn(REF_KEY, data["metadata"])
+        self.assertEqual(inputs["texts"], texts)
+        for t in texts:
+            self.assertNotIn(t[:20], message)
+        self.assertNotIn("Ana Silva", message)
+        self.assertNotIn(str(len(long)), message)
 
     def test_error_on_batch_two(self) -> None:
         g = guardrail()
