@@ -6,37 +6,52 @@ shape), so the LiteLLM side is the installed release.
 
 import asyncio
 import inspect
+import re
 import types
 import unittest
-from typing import Any
+from typing import Any, Optional
 from unittest import mock
 
 import litellm
+import opami_protect
 from litellm.integrations.custom_guardrail import CustomGuardrail
 from litellm.proxy.guardrails.guardrail_registry import InMemoryGuardrailHandler
 from litellm.types.guardrails import LitellmParams
 
 from opami_protect_litellm import OpamiProtectGuardrail, initialize_guardrail
-from opami_protect_litellm.guardrail import SPLIT
+from opami_protect_litellm.guardrail import MAX_CHARS, SPLIT, REF_KEY
+
+
+NAMES = {"Ana Silva": "PERSON", "Rui Costa": "PERSON", "Lusomar": "ORGANIZATION"}
 
 
 class StubClient:
-    def __init__(self) -> None:
+    """Numbers badges from 1 per call and type, in order of first appearance."""
+
+    def __init__(self, types_by_call: Optional[dict[int, dict[str, str]]] = None, fail_on: int = 0) -> None:
         self.calls: list[str] = []
+        self.types_by_call = types_by_call or {}
+        self.fail_on = fail_on
 
     async def protect(self, text: str) -> Any:
         self.calls.append(text)
-        mapping = {"Ana Silva": "[PERSON_1]", "Lusomar": "[ORGANIZATION_1]"}
+        call = len(self.calls)
+        if call == self.fail_on:
+            raise opami_protect.RateLimitedError("busy", status=429, code="rate_limited")
+        if len(text) > 20_000:
+            raise opami_protect.TextTooLongError("too long", status=413, code="text_too_long")
+        names = {**NAMES, **self.types_by_call.get(call, {})}
+        found = sorted((text.index(n), n) for n in names if n in text)
+        counts: dict[str, int] = {}
+        placeholders = []
         out = text
-        for real, badge in mapping.items():
+        for _, real in found:
+            kind = names[real]
+            counts[kind] = counts.get(kind, 0) + 1
+            badge = f"[{kind}_{counts[kind]}]"
+            placeholders.append(opami_protect.Placeholder(badge, f"e{real}", kind, real))
             out = out.replace(real, badge)
-
-        def restore(answer: str) -> str:
-            for real, badge in mapping.items():
-                answer = answer.replace(badge, real)
-            return answer
-
-        return types.SimpleNamespace(text=out, restore=restore)
+        return types.SimpleNamespace(text=out, placeholders=placeholders)
 
 
 def guardrail(**kw: Any) -> OpamiProtectGuardrail:
@@ -132,7 +147,7 @@ class ApplyGuardrailTest(unittest.TestCase):
         g = guardrail()
 
         async def merged(text: str) -> Any:
-            return types.SimpleNamespace(text=text.replace(SPLIT, " "), restore=lambda a: a)
+            return types.SimpleNamespace(text=text.replace(SPLIT, " "), placeholders=[])
 
         g.client.protect = merged  # type: ignore[attr-defined]
         with self.assertRaises(ValueError):
@@ -208,6 +223,130 @@ class ApplyGuardrailTest(unittest.TestCase):
         for _ in range(3):
             run(g.apply_guardrail({"texts": ["Ana Silva"]}, {}, "request"))
         self.assertEqual(len(g._maps), 2)
+
+
+def pad(start: str, n: int = 9_000) -> str:
+    return start + " " + "x" * (n - len(start) - 1)
+
+
+def names_in(texts: list[str]) -> list[str]:
+    return [m for t in texts for m in re.findall(r"\[[A-Z_0-9a-z]+\]", t)]
+
+
+class BatchingTest(unittest.TestCase):
+    def check_map(self, g: OpamiProtectGuardrail, badged: list[str]) -> list[dict[str, str]]:
+        (_, stored), = g._maps.values()
+        keys = [e["placeholder"] for e in stored]
+        self.assertEqual(len(keys), len(set(keys)), "a name appears twice in the stored map")
+        for n in names_in(badged):
+            self.assertIn(n, keys)
+        return stored
+
+    def three(self, third: str) -> tuple[OpamiProtectGuardrail, dict[str, Any], dict[str, Any]]:
+        g = guardrail()
+        data: dict[str, Any] = {"metadata": {}}
+        texts = [pad("Ana Silva"), pad("Ana Silva"), pad(third)]
+        out = run(g.apply_guardrail({"texts": texts}, data, "request"))
+        return g, data, out
+
+    def test_three_texts_two_calls(self) -> None:
+        g, data, out = self.three("Ana Silva")
+        calls = g.client.calls  # type: ignore[attr-defined]
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(len(c) <= MAX_CHARS for c in calls))
+        self.assertEqual(calls[0], pad("Ana Silva") + SPLIT + pad("Ana Silva"))
+        self.assertEqual(calls[1], pad("Ana Silva"))
+        self.assertNotIn("Ana Silva", "".join(out["texts"]))
+        resp = run(g.apply_guardrail({"texts": ["Hi [PERSON_1]"]}, data, "response"))
+        self.assertEqual(resp["texts"], ["Hi Ana Silva"])
+
+    def test_clash_is_renamed_and_restored(self) -> None:
+        g, data, out = self.three("Rui Costa")
+        self.assertIn("[PERSON_1_r2]", out["texts"][2])
+        self.assertNotIn("[PERSON_1]", out["texts"][2])
+        stored = self.check_map(g, out["texts"])
+        self.assertEqual(len(stored), 2)
+        resp = run(g.apply_guardrail({"texts": ["[PERSON_1] and [PERSON_1_r2]"]}, data, "response"))
+        self.assertEqual(resp["texts"], ["Ana Silva and Rui Costa"])
+
+    def test_same_detail_keeps_the_same_badge(self) -> None:
+        g, data, out = self.three("Rui Costa then Ana Silva")
+        for t in out["texts"][:2]:
+            self.assertIn("[PERSON_1]", t)
+        self.assertIn("[PERSON_1_r2] then [PERSON_1]", out["texts"][2])
+        self.assertNotIn("[PERSON_2]", out["texts"][2])
+        stored = self.check_map(g, out["texts"])
+        self.assertEqual([e["text"] for e in stored], ["Ana Silva", "Rui Costa"])
+        self.assertEqual([e["placeholder"] for e in stored], ["[PERSON_1]", "[PERSON_1_r2]"])
+        resp = run(
+            g.apply_guardrail({"texts": ["[PERSON_1] met [PERSON_1_r2]; [PERSON_1] left"]}, data, "response")
+        )
+        self.assertEqual(resp["texts"], ["Ana Silva met Rui Costa; Ana Silva left"])
+
+    def test_same_text_other_type_is_not_reused(self) -> None:
+        g = guardrail()
+        g.client = StubClient(types_by_call={2: {"Lusomar": "LOCATION"}})  # type: ignore[assignment]
+        data: dict[str, Any] = {"metadata": {}}
+        texts = [pad("Lusomar"), pad("Lusomar"), pad("Lusomar")]
+        out = run(g.apply_guardrail({"texts": texts}, data, "request"))
+        self.assertIn("[ORGANIZATION_1]", out["texts"][0])
+        self.assertIn("[LOCATION_1]", out["texts"][2])
+        stored = self.check_map(g, out["texts"])
+        self.assertEqual(len(stored), 2)
+        resp = run(g.apply_guardrail({"texts": ["[ORGANIZATION_1] [LOCATION_1]"]}, data, "response"))
+        self.assertEqual(resp["texts"], ["Lusomar Lusomar"])
+
+    def test_boundary(self) -> None:
+        for extra, calls in ((0, 1), (1, 2)):
+            g = guardrail()
+            a = "a" * 10_000
+            b = "b" * (MAX_CHARS - len(SPLIT) - len(a) + extra)
+            run(g.apply_guardrail({"texts": [a, b]}, {}, "request"))
+            self.assertEqual(len(g.client.calls), calls)  # type: ignore[attr-defined]
+
+    def _fails_closed(self, g: OpamiProtectGuardrail, texts: list[str], exc: type) -> None:
+        data: dict[str, Any] = {"metadata": {}}
+        inputs = {"texts": list(texts)}
+        with self.assertRaises(exc):
+            run(g.apply_guardrail(inputs, data, "request"))
+        self.assertEqual(len(g._maps), 0)
+        self.assertNotIn(REF_KEY, data["metadata"])
+        self.assertEqual(inputs["texts"], texts)
+
+    def test_long_text_in_batch_two(self) -> None:
+        g = guardrail()
+        self._fails_closed(
+            g, [pad("Ana Silva"), pad("Ana Silva"), "y" * 20_001], opami_protect.TextTooLongError
+        )
+        self.assertEqual(len(g.client.calls), 2)  # type: ignore[attr-defined]
+
+    def test_error_on_batch_two(self) -> None:
+        g = guardrail()
+        g.client = StubClient(fail_on=2)  # type: ignore[assignment]
+        self._fails_closed(g, [pad("Ana Silva"), pad("Ana Silva"), pad("x")], opami_protect.RateLimitedError)
+
+    def test_separator_in_later_text_raises_before_any_call(self) -> None:
+        g = guardrail()
+        self._fails_closed(g, [pad("a"), pad("b"), "c" + SPLIT + "d"], ValueError)
+        self.assertEqual(g.client.calls, [])  # type: ignore[attr-defined]
+
+    def test_streaming_holds_back_renamed_badge(self) -> None:
+        g = guardrail()
+        data: dict[str, Any] = {"metadata": {}, "stream": True}
+        run(g.apply_guardrail({"texts": [pad("Ana Silva"), pad("Ana Silva"), pad("Rui Costa")]}, data, "request"))
+        mid = run(g.apply_guardrail({"texts": ["Hi [PERSON_1_r"]}, data, "response"))
+        self.assertEqual(mid["stream_holdback_chars"], [len("[PERSON_1_r")])
+        end = run(g.apply_guardrail({"texts": ["Hi [PERSON_1_r2]."]}, data, "response"))
+        self.assertEqual(end["texts"], ["Hi Rui Costa."])
+
+    def test_no_detections(self) -> None:
+        g = guardrail()
+        data: dict[str, Any] = {"metadata": {}}
+        out = run(g.apply_guardrail({"texts": ["nothing here"]}, data, "request"))
+        self.assertEqual(out["texts"], ["nothing here"])
+        self.assertEqual([m for _, m in g._maps.values()], [[]])
+        resp = run(g.apply_guardrail({"texts": ["nothing here"]}, data, "response"))
+        self.assertEqual(resp["texts"], ["nothing here"])
 
 
 if __name__ == "__main__":

@@ -180,6 +180,26 @@ class ProxyTest(unittest.TestCase):
         self.assertIsNone(PLACEHOLDER.search(answer), answer)
         self.assertIn("Ana Silva", answer)
 
+    def test_long_request_is_batched_and_restored(self) -> None:
+        start = len(self.mock.requests)
+        pad = " lorem ipsum" * 750
+        status, raw = self.chat(
+            {
+                "model": "mock-model",
+                "messages": [{"role": "user", "content": TICKET + pad} for _ in range(3)],
+            }
+        )
+        self.assertEqual(status, 200, raw[:2000] + self.proxy_log().encode())
+        detects = self.mock_requests(start, "/v1/detect")
+        self.assertEqual(len(detects), 2)
+        self.assertTrue(all(len(d["text"]) <= 20_000 for d in detects))
+        model_bodies = self.mock_requests(start, "/v1/chat/completions")
+        self.assertEqual(len(model_bodies), 1)
+        self.assert_badged(model_bodies[0])
+        answer = json.loads(raw)["choices"][0]["message"]["content"]
+        self.assertIsNone(PLACEHOLDER.search(answer), answer)
+        self.assertIn("Ana Silva", answer)
+
     def test_streamed_answer_is_restored(self) -> None:
         start_model = len(self.stream.requests)
         status, raw = self.chat(
