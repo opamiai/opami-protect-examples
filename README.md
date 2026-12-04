@@ -51,6 +51,7 @@ Create an Opami API key in the console at <https://console.opami.ai>, then set i
 - `js/errors.mjs`: the same in JavaScript. Run: `node js/errors.mjs`
 - `python/exclude.py`: keeps company names readable with `exclude=["organization"]` while names, email and tax number become placeholders, then sends the text to a stand-in model and puts the real details back. Run: `python python/exclude.py`
 - `js/exclude.mjs`: the same in JavaScript. Run: `node js/exclude.mjs`
+- `js/mcp-client.mjs`: starts the pinned `opami-protect-mcp` server over stdio, calls its `protect_text` tool, sends the badged text to a stand-in model and calls `restore_text` to put the real details back. Needs Node 22 or later and `OPAMI_API_KEY`. Run: `node js/mcp-client.mjs`
 - `python/rag.py`: protects a small corpus with one call before it is indexed, so only badged chunks reach the vector store, then retrieves the two best chunks with a stand-in search, sends them to a stand-in model and puts the real details back. Run: `python python/rag.py`
 - `python/replace.py`: swaps names, email and tax number for realistic fakes with `output="replace"` (live, billed at 2x), sends that to a stand-in model and maps the fakes back. Run: `python python/replace.py`
 - `js/replace.mjs`: the same in JavaScript. Run: `node js/replace.mjs`

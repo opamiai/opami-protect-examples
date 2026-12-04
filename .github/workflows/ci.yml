@@ -199,6 +199,14 @@ jobs:
           NODE_OPTIONS: --import ${{ github.workspace }}/scripts/ci/preload/node/mock-fetch.mjs
       - name: Install JS dependencies
         run: npm ci --prefix js
+      - name: Run js/mcp-client.mjs
+        run: bash scripts/ci/run_example.sh answer node js/mcp-client.mjs
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
       - name: Run js/detect.mjs
         run: bash scripts/ci/run_example.sh answer node js/detect.mjs
         timeout-minutes: 5
