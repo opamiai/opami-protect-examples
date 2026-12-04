@@ -152,7 +152,7 @@ class SourceContractTest(unittest.TestCase):
         cls.tree = ast.parse(cls.src)
 
     def line_of(self, text):
-        return next(i for i, l in enumerate(self.lines) if l.strip() == text)
+        return next(i for i, ln in enumerate(self.lines) if ln.strip() == text)
 
     def protect_calls(self):
         return [n for n in ast.walk(self.tree)
@@ -164,7 +164,7 @@ class SourceContractTest(unittest.TestCase):
 
     def test_size_and_pseudonymisation(self):
         self.assertLess(len(self.lines), 60)
-        self.assertTrue(any("pseudonymisation" in l for l in self.lines[:5]))
+        self.assertTrue(any("pseudonymisation" in ln for ln in self.lines[:5]))
 
     def test_ticket(self):
         values = [ast.literal_eval(n.value) for n in self.tree.body
@@ -242,27 +242,27 @@ class SourceContractTest(unittest.TestCase):
 
     def test_comment_phrases(self):
         marker = self.line_of("# 1. Send text")
-        first = next(i for i, l in enumerate(self.lines) if ".protect(" in l)
-        head = [l for l in self.lines[marker:first] if l.lstrip().startswith("#")]
+        first = next(i for i, ln in enumerate(self.lines) if ".protect(" in ln)
+        head = [ln for ln in self.lines[marker:first] if ln.lstrip().startswith("#")]
         for phrase in ("429 and 503", "one key per call", "refused connection",
                        "TLS handshake", "connect timeout", "pool timeout", "proxy error"):
-            self.assertEqual(sum(phrase in l for l in head), 1, phrase)
-        reused = next(i for i, l in enumerate(self.lines) if "except IdempotencyKeyReusedError" in l)
-        block = [l for l in self.lines[reused + 1:reused + 4] if l.lstrip().startswith("#")]
+            self.assertEqual(sum(phrase in ln for ln in head), 1, phrase)
+        reused = next(i for i, ln in enumerate(self.lines) if "except IdempotencyKeyReusedError" in ln)
+        block = [ln for ln in self.lines[reused + 1:reused + 4] if ln.lstrip().startswith("#")]
         self.assertEqual(
-            sum("loses the first result" in l and "keeps nothing" in l for l in block), 1)
+            sum("loses the first result" in ln and "keeps nothing" in ln for ln in block), 1)
 
     def test_markers_and_no_numbered_comments(self):
         markers = ["# 1. Send text", "# 2. Get badges back", "# 3. Call your model",
                    "# 4. Put real details back"]
         idx = [self.line_of(m) for m in markers]
         self.assertEqual(idx, sorted(idx))
-        numbered = [l for l in self.lines if re.match(r"\s*#\s*\d", l)]
+        numbered = [ln for ln in self.lines if re.match(r"\s*#\s*\d", ln)]
         self.assertEqual(sorted(numbered), sorted(markers))
         # All API calls, both try blocks, the retry print and the 409 exit sit in step 1.
-        for i, l in enumerate(self.lines):
-            if ".protect(" in l or fx.RETRY_LINE in l or fx.REUSED_MESSAGE in l:
-                self.assertTrue(idx[0] < i < idx[1], l)
+        for i, ln in enumerate(self.lines):
+            if ".protect(" in ln or fx.RETRY_LINE in ln or fx.REUSED_MESSAGE in ln:
+                self.assertTrue(idx[0] < i < idx[1], ln)
 
     def test_step_3_and_4(self):
         self.assertIn('call_model("Draft a short reply to this ticket:\\n" + result.text)', self.src)

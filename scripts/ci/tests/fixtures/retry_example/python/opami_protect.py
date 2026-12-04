@@ -47,7 +47,7 @@ def _record(call, args, kwargs):
 class _Result:
     text = fx.PLACEHOLDER_TEXT
     placeholders = dict(fx.PLACEHOLDERS)
-    detections = []
+    detections: list[object] = []
 
     def restore(self, s):
         return fx.restore(s)

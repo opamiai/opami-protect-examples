@@ -25,10 +25,10 @@ docs = [
 ]
 
 
-def retrieve(question, chunks):
-    # Stand-in for your vector DB: swap in your vector DB.
-    words = set(question.lower().split())
-    return max(chunks, key=lambda c: len(words & set(c.lower().split())))
+def retrieve(question, chunks, k=2):
+    # Stand-in for your vector DB (swap in your vector DB): top k by shared words.
+    words = lambda t: set(t.lower().replace("?", " ").replace(".", " ").split())  # noqa: E731
+    return sorted(chunks, key=lambda c: -len(words(question) & words(c)))[:k]
 
 
 def call_model(prompt):
@@ -52,8 +52,8 @@ for chunk in chunks:
     print("-", chunk)
 
 # 3. Call your model
-question = "What is wrong with the invoice?"
-answer = call_model("Answer from this note:\n" + retrieve(question, chunks))
+question = "What is wrong with invoice 2041?"
+answer = call_model("Answer from these notes:\n" + "\n".join(retrieve(question, chunks)))
 
 # 4. Put real details back
 print("Answer:", result.restore(answer))

@@ -150,6 +150,15 @@ class RunTest(unittest.TestCase):
         self.assertIsNone(re.search(TOKEN_RE, block), block)
         self.assertEqual(run.stdout.count("Answer:"), 1)
 
+    def test_top_two_chunks_reach_the_model(self) -> None:
+        run = run_example()
+        self.assertIsNone(run.error)
+        _, _, block = run.stdout.partition("Answer:")
+        self.assertIn("Ana Silva", block)  # best match: the ticket about invoice 2041
+        self.assertIn("Rui Matos", block)  # second chunk, so k=2 is in effect
+        self.assertNotIn("Inês Duarte", block)  # third chunk is cut off
+        self.assertIn("What is wrong with invoice 2041?", EXAMPLE.read_text(encoding="utf-8"))
+
     def test_wrong_chunk_count_exits(self) -> None:
         run = run_example(bad_count=True)
         self.assertIsInstance(run.error, SystemExit)
