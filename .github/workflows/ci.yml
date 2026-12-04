@@ -78,6 +78,14 @@ jobs:
           OPENAI_API_KEY: dummy
           ANTHROPIC_API_KEY: dummy
           OPAMI_BASE_URL: http://127.0.0.1:8787
+      - name: Run python/rag.py
+        run: bash scripts/ci/run_example.sh answer python python/rag.py
+        timeout-minutes: 5
+        env:
+          OPAMI_API_KEY: dummy
+          OPENAI_API_KEY: dummy
+          ANTHROPIC_API_KEY: dummy
+          OPAMI_BASE_URL: http://127.0.0.1:8787
       - name: Run python/replace.py
         run: bash scripts/ci/run_example.sh answer python python/replace.py
         timeout-minutes: 5

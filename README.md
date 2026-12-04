@@ -51,6 +51,7 @@ Create an Opami API key in the console at <https://console.opami.ai>, then set i
 - `js/errors.mjs`: the same in JavaScript. Run: `node js/errors.mjs`
 - `python/exclude.py`: keeps company names readable with `exclude=["organization"]` while names, email and tax number become placeholders, then sends the text to a stand-in model and puts the real details back. Run: `python python/exclude.py`
 - `js/exclude.mjs`: the same in JavaScript. Run: `node js/exclude.mjs`
+- `python/rag.py`: protects a small corpus with one call before it is indexed, so only badged chunks reach the vector store, then retrieves a chunk with a stand-in search, sends it to a stand-in model and puts the real details back. Run: `python python/rag.py`
 - `python/replace.py`: swaps names, email and tax number for realistic fakes with `output="replace"` (live, billed at 2x), sends that to a stand-in model and maps the fakes back. Run: `python python/replace.py`
 - `js/replace.mjs`: the same in JavaScript. Run: `node js/replace.mjs`
 - `python/retry.py`: retries a dropped call once with your own `Idempotency-Key`, so the text is never charged twice; on 409 `idempotency_key_reused` it stops, because the first result is lost. Run: `python python/retry.py`
