@@ -32,7 +32,7 @@ def retrieve(question, chunks, k=2):
 
 
 def call_model(prompt):
-    # Stand-in for your model call. It answers with the badged chunk.
+    # Stand-in for your model call. It answers with the badged chunks.
     return "Thanks for writing. We are checking this:\n" + prompt.split("\n", 1)[-1]
 
 
