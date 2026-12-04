@@ -22,7 +22,7 @@ function callModel(prompt) {
   return "Thanks for writing. We are checking this:\n" + prompt.slice(prompt.indexOf("\n") + 1);
 }
 
-// Start the pinned server from node_modules over stdio (no npx)
+// Start the pinned server from node_modules over stdio
 const server = fileURLToPath(import.meta.resolve("opami-protect-mcp/dist/index.js"));
 const transport = new StdioClientTransport({ command: process.execPath, args: [server], env: process.env });
 const client = new Client({ name: "opami-protect-example", version: "1.0.0" });
