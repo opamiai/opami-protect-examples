@@ -153,7 +153,7 @@ class RunTest(unittest.TestCase):
     def test_wrong_chunk_count_exits(self) -> None:
         run = run_example(bad_count=True)
         self.assertIsInstance(run.error, SystemExit)
-        assert run.error is not None
+        assert isinstance(run.error, SystemExit)
         self.assertNotEqual(run.error.code, 0)
         self.assertIsInstance(run.error.code, str)
         self.assertEqual([c for c in run.calls if c[0] == "restore"], [])
