@@ -6,6 +6,9 @@ Run it with a real key, before a release. It costs 20 detect calls and is not pa
 
 Run it natively on an Apple silicon Mac. Under a Rosetta shell (`uname -m` says x86_64) `uv`
 builds x86_64 wheels and `cryptography` fails to build, so keep the `arch -arm64`.
+`arch -arm64 uv` only works if `uv --version` ends in `(aarch64-apple-darwin)`; with an x86_64-only
+`uv` it fails with "Bad CPU type in executable", so install a native arm64 `uv`. If
+`litellm-guardrail/.venv` was made under Rosetta, delete it first so `uv` recreates it on an arm64 Python.
 
 It never prints the key, the response text or any detected text.
 """

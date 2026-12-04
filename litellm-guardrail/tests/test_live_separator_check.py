@@ -60,7 +60,9 @@ def test_detection_touching_the_separator_edge_passes():
 
 
 def test_altered_separator_fails():
-    altered = result("x" + SEP.replace("message", "[ID_1]") + "y")
+    altered_sep = SEP.replace("OPAMI", "[ORGANIZATION_1]")
+    assert "x" + altered_sep + "y" != "x" + SEP + "y"
+    altered = result("x" + altered_sep + "y")
     assert script.check_sample(altered, SEP, SEP_START) is not None
 
 
