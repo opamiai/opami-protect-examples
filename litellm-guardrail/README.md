@@ -36,7 +36,7 @@ guardrails:
 - **One call per 20,000 characters.** Message texts are joined by the line `<<<OPAMI_SPLIT>>>` into batches of at most 20,000 characters, separators included. Each batch is one protect call and is billed as one call. A message is never split, so one message over 20,000 characters is refused before any call with a fixed error that holds none of the text: nothing is billed and nothing reaches the model. Placeholder numbers restart in each call, so a later batch's badge that clashes with an earlier one is renamed, for example `[PERSON_1_r2]`. The same detail keeps the same badge across batches: if Ana Silva is `[PERSON_1]` in the first batch, she is `[PERSON_1]` in every later batch too. A badge still means one detail across the whole request. A message that contains the separator line is refused before any call, and nothing is sent to Opami or the model.
 - **Errors fail closed.** If Opami Protect returns an error, the request fails and nothing reaches the model. An error on any batch means nothing reaches the model.
 <!-- r63-live-check -->
-- Batch separator not yet checked against the live API.
+- Batch separator checked against the live API on 2026-12-05: 20/20 samples came back unchanged (opami-protect 0.1.0, opami-protect-litellm 0.1.0).
 <!-- /r63-live-check -->
 
 ## Tests
