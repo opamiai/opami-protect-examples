@@ -65,8 +65,14 @@ class Run:
         return [r["args"][0] for r in self.calls("callTool") if r["args"][0]["name"] == name]
 
 
-def run_example(key: str | None = "dummy", fail_tool: str | None = None) -> Run:
+def run_example(
+    key: str | None = "dummy",
+    fail_tool: str | None = None,
+    extra_env: dict[str, str] | None = None,
+) -> Run:
     env = {k: v for k, v in os.environ.items() if k not in ("NODE_OPTIONS", "OPAMI_API_KEY")}
+    if extra_env:
+        env.update(extra_env)
     with tempfile.TemporaryDirectory() as tmp:
         record = Path(tmp) / "record.jsonl"
         env["FAKE_RECORD"] = str(record)
@@ -109,6 +115,21 @@ class RunTest(NodeCase):
         self.assertEqual(len(options["args"]), 1)
         self.assertTrue(options["args"][0].endswith(SERVER_SUFFIX), options["args"])
         self.assertEqual(options["env"]["OPAMI_API_KEY"], "dummy")
+
+    def test_1b_only_opami_env(self) -> None:
+        run = run_example(
+            extra_env={
+                "OPENAI_API_KEY": "dummy-openai",
+                "ANTHROPIC_API_KEY": "dummy-anthropic",
+                "NOT_OPAMI_SECRET": "dummy-secret",
+                "OPAMI_BASE_URL": "http://127.0.0.1:1",
+            }
+        )
+        self.assertEqual(run.code, 0, run.stderr)
+        env = run.calls("StdioClientTransport")[0]["args"][0]["env"]
+        self.assertEqual(env["OPAMI_API_KEY"], "dummy")
+        self.assertIn("OPAMI_BASE_URL", env)
+        self.assertTrue(all(k.startswith("OPAMI_") for k in env), sorted(env))
 
     def test_2_calls(self) -> None:
         run = run_example()

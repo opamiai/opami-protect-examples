@@ -24,7 +24,9 @@ function callModel(prompt) {
 
 // Start the pinned server from node_modules over stdio
 const server = fileURLToPath(import.meta.resolve("opami-protect-mcp/dist/index.js"));
-const transport = new StdioClientTransport({ command: process.execPath, args: [server], env: process.env });
+// Give the server only the OPAMI_* variables, so your other keys stay out of it
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("OPAMI_")));
+const transport = new StdioClientTransport({ command: process.execPath, args: [server], env });
 const client = new Client({ name: "opami-protect-example", version: "1.0.0" });
 await client.connect(transport);
 
