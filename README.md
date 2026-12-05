@@ -1,6 +1,6 @@
 # opami-protect-examples
 
-These short programs hide private data before a model call and put the real details back in the answer.
+Runnable Python, JavaScript and curl examples for Opami Protect, an API that finds personal data (PII) in text and swaps it for placeholders before you call OpenAI, Claude, LangChain, LiteLLM, a RAG pipeline or an MCP client, then puts the real details back in the answer.
 
 Every example follows the same four steps, in this order: 1. send text, 2. get badges back, 3. call your model, 4. put real details back. The code marks them with `# 1.` … `# 4.` comments (`// 1.` … `// 4.` in JavaScript).
 
@@ -9,6 +9,16 @@ Quickest start, with no SDK to install: `python/raw_http.py` (needs only `reques
 One call takes up to 20,000 characters. Placeholder labels are English, Portuguese, French or Spanish; other languages get English labels. API docs and quickstart: <https://console.opami.ai/docs>. Blog post: <https://www.opami.ai/blog/remove-private-data-before-openai-or-claude>.
 
 **Warning: placeholders are pseudonymisation, not anonymity.** Anything the model misses stays in the text, and the rest of the text can still identify a person.
+
+## Which example answers your question
+
+- Remove personal data from a prompt before the OpenAI API: `python/openai_roundtrip.py`, `js/openai-roundtrip.mjs`, or with no SDK `python/raw_http.py`.
+- Hide personal data before Claude: `python/claude_roundtrip.py`, `js/claude-roundtrip.mjs`.
+- Mask PII and put it back in the answer: every example does steps 1 to 4, for instance `python/openai_roundtrip.py`.
+- PII redaction for RAG and vector databases: `python/rag.py`.
+- PII redaction in LangChain: `python/langchain_roundtrip.py`, `js/langchain-roundtrip.mjs`. In LiteLLM: `python/litellm_roundtrip.py`.
+- Is there an MCP server for PII redaction? Yes, `opami-protect-mcp` on npm; `js/mcp-client.mjs` calls it from code.
+- Keep some types readable, use realistic fakes, retry safely, handle rate limits: `python/exclude.py`, `js/exclude.mjs`, `python/replace.py`, `js/replace.mjs`, `python/retry.py`, `js/retry.mjs`, `python/errors.py`, `js/errors.mjs`.
 
 ## Install
 
