@@ -11,6 +11,8 @@ Placeholders are pseudonymisation, not anonymity: anything the detector misses s
 
 ## Use it
 
+Needs Python 3.11+.
+
 ```bash
 pip install ./litellm-guardrail
 export OPAMI_API_KEY=opk_...
