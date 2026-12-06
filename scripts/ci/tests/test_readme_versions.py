@@ -1,4 +1,4 @@
-"""README Install states the minimum Python and Node versions (TS-65, R-65). Stdlib only."""
+"""README Install states the minimum Python and Node versions (TS-65, R-65, R-73). Stdlib only."""
 
 import re
 import unittest
@@ -32,6 +32,8 @@ def check_install(text: str) -> list[str]:
             problems.append(f"README.md: {HEADING} prose before the first code block must mention {token} (R-65)")
         elif word not in prose:
             problems.append(f"README.md: {HEADING} must say that {token} applies to {word} (R-65)")
+    if "guardrail" not in prose:
+        problems.append("README.md: ## Install must say the LiteLLM guardrail needs 3.11+ (R-65, R-73)")
     return problems
 
 
@@ -42,7 +44,8 @@ class ReadmeVersionsTest(unittest.TestCase):
         self.assertEqual(problems, [], "\n".join(problems))
 
 
-GOOD = "Needs Python 3.10+ (the LangChain example needs 3.11+) and Node 22+."
+OLD = "Needs Python 3.10+ (the LangChain example needs 3.11+) and Node 22+."
+GOOD = "Needs Python 3.10+ (the LangChain example and the LiteLLM guardrail need 3.11+) and Node 22+."
 
 
 def readme(prose: str) -> str:
@@ -65,12 +68,18 @@ class SelfCheckTest(unittest.TestCase):
             self.assertTrue(any(token in p for p in problems), (token, problems))
 
     def test_5_lookalikes(self) -> None:
-        bad = "Needs Python 3.100 (the LangChain example needs 3.110) and Node 220."
+        bad = "Needs Python 3.100 (the LangChain example and guardrail need 3.110) and Node 220."
         self.assertEqual(len(check_install(readme(bad))), 3)
 
     def test_6_after_fence_does_not_count(self) -> None:
         text = f"# t\n\n{HEADING}\n\n```sh\nx\n```\n\n{GOOD}\n"
-        self.assertEqual(len(check_install(text)), 3)
+        self.assertEqual(len(check_install(text)), 4)
+
+    def test_8_old_sentence_lacks_guardrail(self) -> None:
+        self.assertEqual(
+            check_install(readme(OLD)),
+            ["README.md: ## Install must say the LiteLLM guardrail needs 3.11+ (R-65, R-73)"],
+        )
 
     def test_7_no_raise(self) -> None:
         self.assertTrue(check_install(""))

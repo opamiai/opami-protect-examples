@@ -12,7 +12,7 @@ One call takes up to 20,000 characters. Placeholder labels are English, Portugue
 
 ## Install
 
-Needs Python 3.10+ (the LangChain example needs 3.11+) and Node 22+.
+Needs Python 3.10+ (the LangChain example and the LiteLLM guardrail need 3.11+) and Node 22+.
 
 ```sh
 git clone https://github.com/opamiai/opami-protect-examples.git && cd opami-protect-examples
