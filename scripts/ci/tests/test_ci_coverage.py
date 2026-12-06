@@ -234,7 +234,14 @@ class CiCoverageRealRepoTest(unittest.TestCase):
     def test_c7_block_hosts_first(self) -> None:
         jobs = split_jobs(self.text)
         self.assertEqual(
-            {"contract-tests", "examples-python", "examples-node", "examples-curl", "litellm-guardrail"},
+            {
+                "contract-tests",
+                "examples-python",
+                "examples-node",
+                "examples-curl",
+                "litellm-guardrail",
+                "secret-scan",
+            },
             set(jobs),
         )
         problems = check_job_order(self.text)
