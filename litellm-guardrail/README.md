@@ -43,4 +43,4 @@ guardrails:
 
 `uv run --locked pytest` in this folder. The tests use the installed LiteLLM release: unit tests stub only the Opami client, and `tests/test_proxy.py` starts a real LiteLLM proxy with this guardrail against the repo's CI mock (Opami API and model), checking that the model receives only badged text and the client gets the real details back, streamed or not.
 
-`scripts/live_separator_check.py` is a manual check with a real key (20 calls), not part of the tests: `cd litellm-guardrail && OPAMI_API_KEY=... arch -arm64 uv run --locked python scripts/live_separator_check.py [--record]`. Run it natively: under a Rosetta shell (`uname -m` says x86_64) `uv` builds x86_64 wheels and `cryptography` fails. `arch -arm64 uv` only works if `uv --version` ends in `(aarch64-apple-darwin)` (otherwise install a native arm64 `uv`), and if `litellm-guardrail/.venv` was made under Rosetta, delete it first so `uv` recreates it on an arm64 Python.
+`scripts/live_separator_check.py` is a manual check with a real key (20 calls), not part of the tests: `cd litellm-guardrail && OPAMI_API_KEY=... uv run --locked python scripts/live_separator_check.py [--record]`.
