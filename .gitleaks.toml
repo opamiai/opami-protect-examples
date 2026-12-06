@@ -1,0 +1,21 @@
+title = "opami-protect-examples"
+
+[extend]
+useDefault = true
+
+# Both values are made-up test strings that check the curl example never puts
+# the key on argv (T-80). They are not keys. R-72 allows only these two hits.
+[[allowlists]]
+description = "Current curl argv canary (T-80)"
+condition = "AND"
+paths = ['''^scripts/ci/tests/test_curl_example\.py$''']
+regexTarget = "secret"
+regexes = ['''^canary-argv-key-7f3e$''']
+
+[[allowlists]]
+description = "Old curl argv canary, only in the initial public release commit"
+condition = "AND"
+commits = ["5f10f8e36c8bee5925de66c703ba8b181ade617f"]
+paths = ['''^scripts/ci/tests/test_curl_example\.py$''']
+regexTarget = "secret"
+regexes = ['''^sk-argv-canary-7f3e$''']
