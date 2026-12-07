@@ -57,6 +57,7 @@ Create an Opami API key in the console at <https://console.opami.ai>, then set i
 - `js/replace.mjs`: the same in JavaScript. Run: `node js/replace.mjs`
 - `python/retry.py`: retries a dropped call once with your own `Idempotency-Key`, so the text is never charged twice; on 409 `idempotency_key_reused` it stops, because the first result is lost. Run: `python python/retry.py`
 - `js/retry.mjs`: the same in JavaScript. Run: `node js/retry.mjs`
+- `litellm-guardrail/`: a LiteLLM proxy guardrail that protects every request before the model and restores the answer. Needs Python 3.11+. See [litellm-guardrail/README.md](litellm-guardrail/README.md).
 
 ## Licence
 

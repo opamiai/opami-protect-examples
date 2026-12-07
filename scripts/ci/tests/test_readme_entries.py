@@ -15,6 +15,8 @@ ENTRY_RE = re.compile(
 )
 CANDIDATE_RE = re.compile(r"^- `(?:python|js|curl)/")
 
+DIR_ENTRIES = {"litellm-guardrail/": "litellm-guardrail/README.md"}
+
 FORM = "- `python|js|curl/<name>.py|.mjs|.sh`: what it shows. Run: `command`"
 
 
@@ -35,20 +37,47 @@ def expected_command(path: str) -> str:
     raise ValueError(f"no run command for {path}")
 
 
-def check_readme(text: str, files: list[str], exists: Callable[[str], bool]) -> list[str]:
-    problems: list[str] = []
-    lines = text.splitlines()
+def section_bounds(lines: list[str]) -> tuple[int, int, list[str]]:
+    """Return (start, end, problems) for the single "## Examples" section; start is -1 if not unique."""
     headings = [i for i, ln in enumerate(lines) if ln == "## Examples"]
-    start = end = -1
     if len(headings) != 1:
-        problems.append(f'README must have exactly one "## Examples" heading, found {len(headings)}')
-    else:
-        start = headings[0]
-        end = len(lines)
-        for i in range(start + 1, len(lines)):
-            if lines[i].startswith("## "):
-                end = i
-                break
+        return -1, -1, [f'README must have exactly one "## Examples" heading, found {len(headings)}']
+    start = headings[0]
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        if lines[i].startswith("## "):
+            end = i
+            break
+    return start, end, []
+
+
+def check_dir_entries(text: str, exists: Callable[[str], bool]) -> list[str]:
+    lines = text.splitlines()
+    start, end, problems = section_bounds(lines)
+    for name, readme in DIR_ENTRIES.items():
+        prefix = f"- `{name}`"
+        hits = [i for i, ln in enumerate(lines) if ln.startswith(prefix)]
+        inside = [i for i in hits if start >= 0 and start < i < end]
+        if len(inside) != 1 or len(hits) != 1:
+            problems.append(f"README must have exactly one `{name}` entry inside ## Examples, found {len(inside)} inside and {len(hits)} in all")
+            continue
+        line = lines[inside[0]].rstrip()
+        if f"[{readme}]({readme})" not in line:
+            problems.append(f"README `{name}` entry must link [{readme}]({readme})")
+        if not exists(readme):
+            problems.append(f"README `{name}` entry: `{readme}` does not exist")
+        if "Run:" in line:
+            problems.append(f"README `{name}` entry must not have a Run: command")
+        if "\u2014" in line:
+            problems.append(f"README `{name}` entry must not contain an em dash")
+        if "BerriAI" in line:
+            problems.append(f"README `{name}` entry must not mention BerriAI")
+    return problems
+
+
+def check_readme(text: str, files: list[str], exists: Callable[[str], bool]) -> list[str]:
+    lines = text.splitlines()
+    start, end, problems = section_bounds(lines)
 
     seen: set[str] = set()
     for i, raw in enumerate(lines):
@@ -173,6 +202,68 @@ class ReadmeEntriesTest(unittest.TestCase):
     def test_new_file_without_entry_r6(self) -> None:
         problems = run(sample(ENTRY_PY, ENTRY_JS), files=[*SAMPLE_FILES, "python/foo.py"])
         self.assertEqual(["python/foo.py has no README entry (R-4)"], problems)
+
+
+GUARD = (
+    "- `litellm-guardrail/`: a LiteLLM proxy guardrail that protects every request before the model "
+    "and restores the answer. Needs Python 3.11+. See [litellm-guardrail/README.md](litellm-guardrail/README.md)."
+)
+
+
+def dir_run(text: str, missing: tuple[str, ...] = ()) -> list[str]:
+    return check_dir_entries(text, lambda p: p not in missing)
+
+
+class DirEntriesTest(unittest.TestCase):
+    def test_real_readme(self) -> None:
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        problems = check_dir_entries(text, lambda p: (ROOT / p).is_file())
+        self.assertEqual([], problems, "\n".join(problems))
+
+    def test_sample_passes_both(self) -> None:
+        text = sample(ENTRY_PY, ENTRY_JS, GUARD)
+        self.assertEqual([], run(text))
+        self.assertEqual([], dir_run(text))
+
+    def test_missing_entry(self) -> None:
+        self.assertEqual(1, len(dir_run(sample(ENTRY_PY, ENTRY_JS))))
+
+    def test_duplicate_entry(self) -> None:
+        problems = dir_run(sample(ENTRY_PY, GUARD, GUARD))
+        self.assertEqual(1, len(problems))
+        self.assertIn("exactly one", problems[0])
+
+    def test_after_licence(self) -> None:
+        text = sample(ENTRY_PY) + GUARD + "\n"
+        problems = dir_run(text)
+        self.assertEqual(1, len(problems))
+        self.assertIn("exactly one", problems[0])
+
+    def test_link_missing(self) -> None:
+        bad = GUARD.replace("[litellm-guardrail/README.md](litellm-guardrail/README.md)", "the README")
+        problems = dir_run(sample(ENTRY_PY, bad))
+        self.assertEqual(1, len(problems))
+        self.assertIn("must link", problems[0])
+
+    def test_target_missing(self) -> None:
+        problems = dir_run(sample(ENTRY_PY, GUARD), missing=("litellm-guardrail/README.md",))
+        self.assertEqual(1, len(problems))
+        self.assertIn("does not exist", problems[0])
+
+    def test_run_command(self) -> None:
+        problems = dir_run(sample(ENTRY_PY, GUARD + " Run: `litellm`"))
+        self.assertEqual(1, len(problems))
+        self.assertIn("Run:", problems[0])
+
+    def test_em_dash(self) -> None:
+        problems = dir_run(sample(ENTRY_PY, GUARD.replace("answer.", "answer \u2014 always.")))
+        self.assertEqual(1, len(problems))
+        self.assertIn("em dash", problems[0])
+
+    def test_berriai(self) -> None:
+        problems = dir_run(sample(ENTRY_PY, GUARD + " Upstream: BerriAI."))
+        self.assertEqual(1, len(problems))
+        self.assertIn("BerriAI", problems[0])
 
 
 if __name__ == "__main__":
