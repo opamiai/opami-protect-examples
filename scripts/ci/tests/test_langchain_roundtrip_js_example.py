@@ -239,6 +239,8 @@ class SourceContractTest(unittest.TestCase):
             for m in DENY.finditer(line):
                 if n <= 2 and m.group(0).lower() in ("callback", "runnable"):
                     continue
+                if n <= 4 and m.group(0).lower() == "middleware":
+                    continue  # header comment points to langchain-opami
                 self.fail(f"line {n}: denied word {m.group(0)!r}")
 
     def test_steps_and_calls(self) -> None:
