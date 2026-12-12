@@ -142,7 +142,7 @@ class SourceContractTest(unittest.TestCase):
 
     def test_readme_entry_says_live_not_beta(self) -> None:
         entry = next(ln for ln in (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
-                     if "python/replace.py" in ln)
+                     if ln.startswith("- `python/replace.py`"))
         self.assertIn("2x", entry)
         self.assertNotIn("beta", entry.lower())
 
