@@ -44,7 +44,9 @@ Create an Opami API key in the console at <https://console.opami.ai>, then set i
 - `js/openai-roundtrip.mjs`: the same in JavaScript: hides private data with the SDK, sends only the badged text to OpenAI, and puts the real details back. Needs `OPAMI_API_KEY` and `OPENAI_API_KEY`. Run: `node js/openai-roundtrip.mjs`
 - `python/litellm_roundtrip.py`: your own code hides private data with the SDK before a LiteLLM `completion()` call and puts the real details back (no plugin or callback). Needs `OPAMI_API_KEY` and `OPENAI_API_KEY`. Run: `python python/litellm_roundtrip.py`
 - `python/langchain_roundtrip.py`: the same around a LangChain `ChatOpenAI.invoke()` call. Needs Python 3.11+, `OPAMI_API_KEY` and `OPENAI_API_KEY`. Run: `python python/langchain_roundtrip.py`
+  Prefer a packaged version? `pip install langchain-opami` (repo `opamiai/langchain-opami`).
 - `js/langchain-roundtrip.mjs`: the LangChain example in JavaScript. Needs `OPAMI_API_KEY` and `OPENAI_API_KEY`. Run: `node js/langchain-roundtrip.mjs`
+  Prefer a packaged version? `npm install langchain-opami` (repo `opamiai/langchain-opami-js`).
 - `python/claude_roundtrip.py`: hides private data with the SDK, sends only the badged text to Claude (`claude-haiku-5-5`), and puts the real details back. Needs `OPAMI_API_KEY` and `ANTHROPIC_API_KEY`. Run: `python python/claude_roundtrip.py`
 - `js/claude-roundtrip.mjs`: the same in JavaScript. Needs `OPAMI_API_KEY` and `ANTHROPIC_API_KEY`. Run: `node js/claude-roundtrip.mjs`
 - `python/errors.py`: handles API errors; on a rate limit or a busy model it waits the Retry-After the API sends and tries once more; any other error prints one line with the error code, the API's message and the request_id, and exits 1. Run: `python python/errors.py`

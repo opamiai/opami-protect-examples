@@ -1,5 +1,7 @@
 // Opami Protect + LangChain: your own code hides private data before invoke()
-// and puts it back after. There is no Opami callback or Runnable for LangChain.
+// and puts it back after. This example protects in your own code with no plugin;
+// `langchain-opami` (PyPI / npm) gives the same as LangChain agent middleware
+// (`OpamiProtectMiddleware`).
 // Placeholders are pseudonymisation, not anonymity: anything the model misses
 // stays in the text, and the rest of the text can still identify a person.
 // Needs OPAMI_API_KEY and OPENAI_API_KEY. `result` keeps the placeholder map.
